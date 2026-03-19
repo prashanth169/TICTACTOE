@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ultimate Tic Tac Toe</title>
+
+<style>
+body {
+    font-family: Arial;
+    text-align: center;
+    background: #111;
+    color: white;
+}
+
+/* BIG BOARD */
+#bigBoard {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 10px;
+    justify-content: center;
+    margin-top: 20px;
+    position: relative;
+}
+
+/* SMALL BOARD */
+.small-board {
+    display: grid;
+    grid-template-columns: repeat(3, 60px);
+    gap: 3px;
+    padding: 5px;
+    background: #333;
+    position: relative;
+}
+
+/* CELL */
+.cell {
+    width: 60px;
+    height: 60px;
+    background: white;
+    color: black;
+    font-size: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+/* WIN OVERLAY */
+.overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,255,0,0.7);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: bold;
+    animation: pop 0.5s ease;
+}
+
+.overlay span {
+    font-size: 28px;
+}
+
+/* FINAL SCREEN */
+#finalScreen {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.9);
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 10;
+}
+
+/* CONFETTI */
+.confetti {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: red;
+    animation: fall 2s linear infinite;
+}
+
+@keyframes fall {
+    from { transform: translateY(-100px); }
+    to { transform: translateY(400px); }
+}
+
+@keyframes pop {
+    from { transform: scale(0); }
+    to { transform: scale(1); }
+}
+
+button {
+    padding: 10px 20px;
+    font-size: 16px;
+    margin-top: 15px;
+    cursor: pointer;
+}
+
+#status {
+    margin-top: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Ultimate Tic Tac Toe</h1>
+<div id="bigBoard">
+    <div id="finalScreen"></div>
+</div>
+<div id="status">Player 1 (X) Turn</div>
+
+<script>
+const bigBoard = document.getElementById("bigBoard");
+const statusText = document.getElementById("status");
+const finalScreen = document.getElementById("finalScreen");
+
+let currentPlayer = "X";
+let gameActive = true;
+
+let boards = Array(9).fill().map(() => Array(9).fill(""));
+let boardWinners = Array(9).fill("");
+
+const winPatterns = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+];
+
+function createGame() {
+    bigBoard.innerHTML = '<div id="finalScreen"></div>';
+    boards.forEach((board, boardIndex) => {
+        const smallBoard = document.createElement("div");
+        smallBoard.classList.add("small-board");
+
+        board.forEach((cell, cellIndex) => {
+            const div = document.createElement("div");
+            div.classList.add("cell");
+            div.dataset.board = boardIndex;
+            div.dataset.cell = cellIndex;
+            div.innerText = cell;
+
+            div.onclick = handleClick;
+            smallBoard.appendChild(div);
+        });
+
+        bigBoard.appendChild(smallBoard);
+    });
+}
+
+function handleClick(e) {
+    const b = e.target.dataset.board;
+    const c = e.target.dataset.cell;
+
+    if (!gameActive || boards[b][c] !== "" || boardWinners[b]) return;
+
+    boards[b][c] = currentPlayer;
+    e.target.innerText = currentPlayer;
+
+    checkSmallWin(b);
+    checkBigWin();
+
+    currentPlayer = currentPlayer === "X" ? "O" : "X";
+    statusText.innerText = `Player ${currentPlayer === "X" ? "1 (X)" : "2 (O)"} Turn`;
+}
+
+function checkSmallWin(boardIndex) {
+    const board = boards[boardIndex];
+
+    for (let p of winPatterns) {
+        const [a,b,c] = p;
+
+        if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+            boardWinners[boardIndex] = board[a];
+
+            const smallBoards = document.querySelectorAll(".small-board");
+            const overlay = document.createElement("div");
+            overlay.className = "overlay";
+
+            const playerName = board[a] === "X" ? "Player 1" : "Player 2";
+
+            overlay.innerHTML = `
+                <span>👑</span>
+                ${playerName} Won
+                <div>💥</div>
+            `;
+
+            smallBoards[boardIndex].appendChild(overlay);
+            return;
+        }
+    }
+}
+
+function checkBigWin() {
+    for (let p of winPatterns) {
+        const [a,b,c] = p;
+
+        if (boardWinners[a] &&
+            boardWinners[a] === boardWinners[b] &&
+            boardWinners[a] === boardWinners[c]) {
+
+            gameActive = false;
+            showFinal(boardWinners[a]);
+        }
+    }
+}
+
+function showFinal(winner) {
+    const player = winner === "X" ? "Player 1 👑" : "Player 2 👑";
+
+    finalScreen.style.display = "flex";
+    finalScreen.innerHTML = `
+        <h1>🎉 GAME OVER</h1>
+        <h2>${player} Wins!</h2>
+        <button onclick="resetGame()">Restart</button>
+    `;
+
+    createConfetti();
+}
+
+function createConfetti() {
+    for (let i = 0; i < 80; i++) {
+        const c = document.createElement("div");
+        c.className = "confetti";
+        c.style.left = Math.random() * 100 + "%";
+        c.style.animationDuration = (Math.random()*2+1) + "s";
+        c.style.background = `hsl(${Math.random()*360},100%,50%)`;
+        document.body.appendChild(c);
+    }
+}
+
+function resetGame() {
+    currentPlayer = "X";
+    gameActive = true;
+    boards = Array(9).fill().map(() => Array(9).fill(""));
+    boardWinners = Array(9).fill("");
+    finalScreen.style.display = "none";
+    statusText.innerText = "Player 1 (X) Turn";
+    location.reload();
+}
+
+createGame();
+</script>
+
+</body>
+</html>
